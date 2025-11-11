@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Sensor IOT - UTS Final</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    
+    <style>
+        :root {
+            --primary-color: #007bff;
+            --secondary-color: #28a745;
+            --bg-light: #f8f9fa;
+            --card-shadow: 0 0 10px rgba(0, 0, 0, 0.05);
+        }
+        body { 
+            font-family: 'Poppins', sans-serif; 
+            margin: 0; 
+            background-color: var(--bg-light); 
+            color: #343a40; 
+        }
+        .container { 
+            max-width: 1100px; 
+            margin: 40px auto; 
+            background: white; 
+            padding: 30px; 
+            border-radius: 10px; 
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.1); 
+        }
+        h1 { 
+            color: var(--primary-color); 
+            border-bottom: 3px solid var(--primary-color); 
+            padding-bottom: 15px; 
+            margin-bottom: 30px;
+            font-weight: 700;
+        }
+        h2 { color: #343a40; font-weight: 600; margin-top: 25px; border-bottom: 1px solid #dee2e6; padding-bottom: 10px; }
+        h3 { color: #495057; font-weight: 600; margin-top: 25px; }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        .card {
+            background-color: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: var(--card-shadow);
+            border: 1px solid #e9ecef;
+            transition: transform 0.3s;
+        }
+        .card:hover {
+            transform: translateY(-5px);
+        }
+        .card .value {
+            font-size: 2em;
+            font-weight: 700;
+            color: var(--secondary-color);
+        }
+        .card-max-data {
+            border-left: 5px solid #ffc107;
+            background-color: #fff3cd;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-radius: 5px;
+        }
+        .raw-json-container {
+            margin-top: 40px;
+        }
+        pre { 
+            background-color: #282c34; 
+            color: #abb2bf; 
+            padding: 15px; 
+            border-radius: 5px; 
+            overflow-x: auto; 
+            white-space: pre-wrap;
+        }
+        button { 
+            padding: 10px 25px; 
+            background-color: var(--primary-color); 
+            color: white; 
+            border: none; 
+            border-radius: 5px; 
+            cursor: pointer; 
+            font-weight: 600;
+            transition: background-color 0.3s;
+        }
+        button:hover { 
+            background-color: #0056b3; 
+        }
+        .loading-spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255, 255, 255, .3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 1s ease-in-out infinite;
+            margin-left: 10px;
+            vertical-align: middle;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .icon-small {
+            margin-right: 8px;
+            color: var(--primary-color);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1><i class="fas fa-chart-bar"></i> Dashboard Sensor IoT (Web Parsing)</h1>
+        
+        <button onclick="fetchSummary()">
+            <i class="fas fa-sync-alt"></i> Refresh Data Summary 
+            <span id="loading" class="loading-spinner" style="display:none;"></span>
+        </button>
+        
+        <div id="summary-output" style="display: none;">
+            
+            <h2><i class="fas fa-tachometer-alt"></i> Statistik Rata-rata & Maksimal</h2>
+            <div class="card-grid">
+                <div class="card">
+                    <h3>Suhu Maksimal</h3>
+                    <div class="value" id="suhumax-val">--</div>
+                    <p class="text-muted"><i class="fas fa-thermometer-three-quarters"></i> °C</p>
+                </div>
+                <div class="card">
+                    <h3>Suhu Rata-rata</h3>
+                    <div class="value" id="suhurata-val" style="color: #ffc107;">--</div>
+                    <p class="text-muted"><i class="fas fa-thermometer-half"></i> °C</p>
+                </div>
+                <div class="card">
+                    <h3>Suhu Minimal</h3>
+                    <div class="value" id="suhmin-val" style="color: #17a2b8;">--</div>
+                    <p class="text-muted"><i class="fas fa-thermometer-empty"></i> °C</p>
+                </div>
+            </div>
+
+            <h2><i class="fas fa-star"></i> Data Suhu MAX & Humidity MAX</h2>
+            <div id="max-data-list">
+                <p>Tidak ada data yang memenuhi kriteria Suhu MAX dan Humidity MAX.</p>
+            </div>
+
+            <h2><i class="fas fa-calendar-alt"></i> Bulan-Tahun Data Maksimal</h2>
+            <div id="month-year-list">
+                <p>Belum ada data bulan/tahun yang tercatat.</p>
+            </div>
+            
+        </div>
+
+        <div class="raw-json-container">
+            <h3>Raw JSON Response</h3>
+            <pre id="raw-json">Awaiting data...</pre>
+        </div>
+    </div>
+
+    <script>
+        async function fetchSummary() {
+            const loading = document.getElementById('loading');
+            const summaryOutput = document.getElementById('summary-output');
+            const rawJsonOutput = document.getElementById('raw-json');
+            const maxDataList = document.getElementById('max-data-list');
+            const monthYearList = document.getElementById('month-year-list');
+            
+            loading.style.display = 'inline-block';
+            summaryOutput.style.display = 'none';
+            rawJsonOutput.textContent = 'Fetching...';
+            
+            try {
+                // 1. Ambil Data dari API Backend
+                const response = await fetch('/api/summary');
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                const data = await response.json();
+                
+                // Tampilkan Raw JSON
+                rawJsonOutput.textContent = JSON.stringify(data, null, 2);
+                
+                // 2. Parsing Data dan Menampilkan (Sesuai Soal)
+                
+                // --- Data Agregat (ke Cards) ---
+                document.getElementById('suhumax-val').textContent = data.suhumax ? `${data.suhumax.toFixed(2)}` : '--';
+                document.getElementById('suhurata-val').textContent = data.suhurata ? `${data.suhurata.toFixed(2)}` : '--';
+                document.getElementById('suhmin-val').textContent = data.suhmin ? `${data.suhmin.toFixed(2)}` : '--';
+                
+                // --- Nilai Suhu Max & Humid Max ---
+                let maxHtml = '';
+                if (data.nilai_suhu_max_humid_max && data.nilai_suhu_max_humid_max.length > 0) {
+                    data.nilai_suhu_max_humid_max.forEach((item, index) => {
+                        maxHtml += `
+                            <div class="card-max-data">
+                                <p><strong><i class="fas fa-exclamation-triangle"></i> Data Maksimal #${index + 1}</strong> (ID: ${item.idx})</p>
+                                <p><span class="icon-small fas fa-thermometer-full"></span> Suhu: <strong>${item.suhun}°C</strong></p>
+                                <p><span class="icon-small fas fa-tint"></span> Humidity: <strong>${item.humid}%</strong></p>
+                                <p><span class="icon-small fas fa-sun"></span> Kecerahan: ${item.kecerahan} Lux</p>
+                                <p><span class="icon-small fas fa-clock"></span> Timestamp: ${item.timestamp}</p>
+                            </div>
+                        `;
+                    });
+                } else {
+                    maxHtml = '<p>Tidak ada data yang memenuhi kriteria Suhu MAX dan Humidity MAX.</p>';
+                }
+                maxDataList.innerHTML = maxHtml;
+
+                // --- Month Year Max ---
+                let monthHtml = '';
+                if (data.month_year_max && data.month_year_max.length > 0) {
+                    monthHtml += '<p>Data maksimal tercatat pada:</p>';
+                    data.month_year_max.forEach((item) => {
+                        monthHtml += `<span class="badge" style="background-color: var(--secondary-color); color: white; padding: 5px 10px; margin-right: 10px; border-radius: 5px;">
+                                        <i class="fas fa-calendar-day"></i> ${item.month_year}
+                                      </span>`;
+                    });
+                } else {
+                    monthHtml = '<p>Belum ada data bulan/tahun yang tercatat.</p>';
+                }
+                monthYearList.innerHTML = monthHtml;
+
+
+                summaryOutput.style.display = 'block';
+
+            } catch (error) {
+                rawJsonOutput.textContent = `Error fetching data: ${error.message}`;
+                console.error('Error:', error);
+            } finally {
+                loading.style.display = 'none';
+            }
+        }
+        
+        // Panggil fungsi saat halaman dimuat
+        window.onload = fetchSummary;
+    </script>
+</body>
+</html>
